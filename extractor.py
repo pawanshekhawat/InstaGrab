@@ -16,18 +16,40 @@ class InstagramExtractor:
             if not self._playwright:
                 self._playwright = await async_playwright().start()
             if not self._browser or not self._browser.is_connected():
-                self._browser = await self._playwright.chromium.launch(
-                    headless=True,
-                    args=[
-                        "--no-sandbox",
-                        "--disable-setuid-sandbox",
-                        "--disable-dev-shm-usage",
-                        "--disable-accelerated-2d-canvas",
-                        "--no-first-run",
-                        "--no-zygote",
-                        "--disable-gpu",
-                    ]
-                )
+                launch_args = [
+                    "--no-sandbox",
+                    "--disable-setuid-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-accelerated-2d-canvas",
+                    "--no-first-run",
+                    "--no-zygote",
+                    "--disable-gpu",
+                ]
+                try:
+                    self._browser = await self._playwright.chromium.launch(
+                        headless=True,
+                        args=launch_args
+                    )
+                except Exception as launch_err:
+                    err_str = str(launch_err)
+                    if "Executable doesn't exist" in err_str or "playwright install" in err_str:
+                        import subprocess, sys, platform
+                        print("Playwright browser missing. Auto-installing Chromium...")
+                        cmd = [sys.executable, "-m", "playwright", "install", "chromium"]
+                        if platform.system() == "Linux":
+                            try:
+                                subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True)
+                            except Exception:
+                                subprocess.run(cmd, check=True)
+                        else:
+                            subprocess.run(cmd, check=True)
+                        # Retry launch
+                        self._browser = await self._playwright.chromium.launch(
+                            headless=True,
+                            args=launch_args
+                        )
+                    else:
+                        raise launch_err
             return self._browser
 
     @staticmethod
