@@ -2,7 +2,7 @@ services:
   - type: web
     name: instagrab
     runtime: python
-    buildCommand: pip install -r requirements.txt && playwright install chromium --with-deps
+    buildCommand: pip install -r requirements.txt && playwright install chromium
     startCommand: python start.py
     envVars:
       - key: PYTHON_VERSION

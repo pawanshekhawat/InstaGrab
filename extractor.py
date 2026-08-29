@@ -33,16 +33,9 @@ class InstagramExtractor:
                 except Exception as launch_err:
                     err_str = str(launch_err)
                     if "Executable doesn't exist" in err_str or "playwright install" in err_str:
-                        import subprocess, sys, platform
+                        import subprocess, sys
                         print("Playwright browser missing. Auto-installing Chromium...")
-                        cmd = [sys.executable, "-m", "playwright", "install", "chromium"]
-                        if platform.system() == "Linux":
-                            try:
-                                subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True)
-                            except Exception:
-                                subprocess.run(cmd, check=True)
-                        else:
-                            subprocess.run(cmd, check=True)
+                        subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
                         # Retry launch
                         self._browser = await self._playwright.chromium.launch(
                             headless=True,
