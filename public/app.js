@@ -83,39 +83,50 @@ function isValidInstagramUrl(url) {
 }
 
 // -----------------------------------------------------------------------------
-// Clipboard Auto-Detection Engine
+// Universal Cross-Platform Copy Helper (Supports HTTPS, HTTP, iOS, Android, WebViews)
 // -----------------------------------------------------------------------------
-async function checkClipboard(autoTrigger = true) {
-  if (isProcessing) return;
-  if (!navigator.clipboard || !navigator.clipboard.readText) return;
+async function copyTextToClipboard(text) {
+  if (!text) return false;
 
-  try {
-    const text = await navigator.clipboard.readText();
-    if (text && isValidInstagramUrl(text)) {
-      const cleanUrl = text.trim();
-      if (cleanUrl !== lastProcessedUrl) {
-        instaUrlInput.value = cleanUrl;
-        clearInputBtn.style.display = "flex";
-
-        showToast("Instagram link pasted from clipboard!", "info");
-
-        if (autoTrigger) {
-          handleDownload(cleanUrl);
-        }
-      }
+  // 1. Try modern navigator.clipboard if available (HTTPS or localhost)
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      console.warn("navigator.clipboard.writeText failed, using fallback:", err);
     }
+  }
+
+  // 2. Reliable Fallback using execCommand (works on HTTP, Local Wi-Fi IP, iOS Safari, WebViews)
+  try {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.width = "2em";
+    textArea.style.height = "2em";
+    textArea.style.padding = "0";
+    textArea.style.border = "none";
+    textArea.style.outline = "none";
+    textArea.style.boxShadow = "none";
+    textArea.style.background = "transparent";
+    textArea.setAttribute("readonly", "");
+
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    textArea.setSelectionRange(0, 999999); // Essential for iOS Safari
+
+    const successful = document.execCommand("copy");
+    document.body.removeChild(textArea);
+    return successful;
   } catch (err) {
-    // Silent fail if browser permission denied or user hasn't interacted
+    console.error("execCommand fallback failed:", err);
+    return false;
   }
 }
-
-// Listen for focus & visibility changes (e.g. user returns from Instagram app)
-window.addEventListener("focus", () => checkClipboard(true));
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    checkClipboard(true);
-  }
-});
 
 // -----------------------------------------------------------------------------
 // Input Handling
@@ -403,11 +414,13 @@ function renderCaption(rawCaption, hashtags = []) {
 
 // HERO Caption Copy Button
 copyCaptionBtn.addEventListener("click", async () => {
-  if (!currentMediaData || !currentMediaData.caption) return;
+  if (!currentMediaData || !currentMediaData.caption) {
+    showToast("No caption available to copy", "info");
+    return;
+  }
 
-  try {
-    await navigator.clipboard.writeText(currentMediaData.caption);
-
+  const copied = await copyTextToClipboard(currentMediaData.caption);
+  if (copied) {
     // Visual feedback
     copyCaptionBtn.classList.add("copied");
     copyCaptionText.textContent = "Copied to Clipboard! ✓";
@@ -422,18 +435,18 @@ copyCaptionBtn.addEventListener("click", async () => {
       document.querySelector(".copy-icon").style.display = "inline-block";
       document.querySelector(".check-icon").style.display = "none";
     }, 2400);
-  } catch (err) {
-    showToast("Failed to copy caption. Please select text manually.", "info");
+  } else {
+    showToast("Unable to copy automatically. Please select text manually.", "info");
   }
 });
 
 copyHashtagsBtn.addEventListener("click", async () => {
   if (!currentMediaData || !currentMediaData.hashtags || currentMediaData.hashtags.length === 0) return;
   const allTags = currentMediaData.hashtags.join(" ");
-  try {
-    await navigator.clipboard.writeText(allTags);
+  const copied = await copyTextToClipboard(allTags);
+  if (copied) {
     showToast("All hashtags copied to clipboard!", "success");
-  } catch (err) {
+  } else {
     showToast("Failed to copy hashtags", "info");
   }
 });
@@ -447,11 +460,3 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
-
-// -----------------------------------------------------------------------------
-// Initial Launch Hook
-// -----------------------------------------------------------------------------
-window.addEventListener("DOMContentLoaded", () => {
-  // Check clipboard on first load
-  checkClipboard(true);
-});
